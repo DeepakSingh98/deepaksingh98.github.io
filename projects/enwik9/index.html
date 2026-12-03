@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>We beat #1 on enwik9 with weights that don’t exist · Deepak Singh</title>
+<meta name="description" content="Our enwik9 archive is 108,330 bytes below #1 on the Large Text Compression Benchmark. #1’s transformer is untouched. LLMs used weight-space programming to graft on networks whose weights the decoder writes from text it has already unpacked.">
+<meta property="og:title" content="We beat #1 on the 20-year-old enwik9 benchmark by 108,330 bytes with weights that don’t exist">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://deepaksingh98.github.io/projects/enwik9/">
+<meta property="og:image" content="https://deepaksingh98.github.io/projects/enwik9/hero_same_transformer.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#151513">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/style.css">
+<script src="../../assets/theme.js"></script>
+</head>
+<body>
+<div class="page">
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode"><svg aria-hidden="true"><use href="../../assets/icons.svg#contrast"/></svg></button>
+  <main>
+    <a class="back" href="../../">← Deepak Singh</a>
+
+    <article class="detail post">
+      <svg class="icon" aria-hidden="true"><use href="../../assets/icons.svg?v=enwik9-20261203#enwik9"/></svg>
+      <p class="date">December 3, 2026</p>
+      <h1>We beat #1 on the 20-year-old enwik9 benchmark by 108,330 bytes with weights that don’t exist</h1>
+
+      <p class="lede">For twenty years, the <a href="https://www.mattmahoney.net/dc/text.html">Large Text Compression Benchmark</a> has been the purest test of machine intelligence. The rule is brutal: compress the first billion bytes of English Wikipedia into the smallest file you can, and your score includes the decompressor and every single model weight.</p>
+
+      <p>If your neural network grows by 1 MB, it has to save more than 1 MB of Wikipedia just to break even. (Tufa Labs has <a href="https://tufalabs.ai/research/tufazip/">a good history</a> of how the leaderboard got here.)</p>
+
+      <p>The #1 compressor in the world, Ryan Landay’s <code>ex-girlfriend 2.0</code>, gets it down to 88,983,124 bytes. Its transformer weights alone take 3.7 MB.</p>
+
+      <p>We just got it to <strong>88,874,794 bytes</strong>. That is <strong>108,330 bytes below #1</strong>.</p>
+
+      <p>Here is the part that breaks the usual script: we did not train a bigger transformer. We did not even edit #1’s transformer. Our archive rebuilds the exact same 43,058,716 bytes of neural network as <code>ex-girlfriend 2.0</code>, bit for bit.</p>
+
+      <p>Instead, we had LLMs use <strong>WSP</strong> (writing a network’s weights directly instead of training them) to build small networks that sit beside #1’s transformer. Each one makes its own guess about what comes next, and its guess gets blended into #1’s. Almost none of their weights are in the file.</p>
+
+      <figure>
+        <img src="hero_same_transformer.png" width="1920" height="1080" alt="Same transformer, 108,330 bytes smaller. Every weight matrix in all 16 layers of #1’s transformer in gray, untouched and rebuilt bit for bit, with six orange WSP networks grafted beside it: usernames (27 weights stored, 1,437,779 written by the decoder), census tables, page IDs, revision numbers, links, and #1’s own weight file (stored 35,747 bytes smaller). #1: 88,983,124 bytes. Ours: 88,874,794 bytes.">
+        <figcaption>Every weight matrix in #1’s transformer, rebuilt bit for bit. Everything we added is orange, and each piece reads only what the decoder has already unpacked.</figcaption>
+      </figure>
+
+      <h2>You cannot cheat the weight tax</h2>
+      <p>In <a href="../mult-min-net/">an earlier post</a>, LLMs used WSP to write a transformer that multiplies 4-digit numbers. Coming into enwik9, the obvious move was to rewrite <code>ex-girlfriend</code>’s 3.7 MB of weights into something cheaper to store.</p>
+
+      <p>We tried it. On a fast replay, a 10% weight edit looked 235,938 bytes ahead of #1. In the real compressor, it was on pace to finish <strong>1.5 million bytes behind</strong>. The edited network was slightly worse at predicting text, and it paid for that on every byte of a billion.</p>
+
+      <figure>
+        <img src="weight_tax.png" width="1920" height="1080" alt="Saved once, lost on every byte. A 10% edit to #1’s transformer starts 368,666 bytes ahead, falls behind #1 less than a quarter of the way through enwik9, and finishes 1,489,798 bytes behind. The fast replay had predicted 235,938 ahead.">
+        <figcaption>The smaller weight file is a one-time saving. The worse predictions are charged on every byte.</figcaption>
+      </figure>
+
+      <p>None of the lossy weight edits made it into the archive.</p>
+
+      <h2>Zero-byte weights</h2>
+      <p>A compressor is a guessing machine. Before every byte, it predicts what comes next, and the archive only stores how surprised it was. A confident right guess costs a fraction of a bit. A long shot costs a lot of bits.</p>
+
+      <p>The decompressor runs the same model on the same bytes, so it makes the same guesses, and it can turn each stored surprise back into the byte.</p>
+
+      <p>That symmetry is the loophole. Anything the model computes from bytes it has already unpacked never has to be in the file, because the decompressor will compute the exact same thing at the exact same moment. #1’s transformer weights are not like that. They were trained before decoding starts, so all 3.7 MB have to ship. But a table that fills itself in as the text streams past costs nothing. You pay once for the code that writes it, and zero bytes per weight.</p>
+
+      <p>So the whole problem became one question: what has the decoder already unpacked that <code>ex-girlfriend</code> isn’t using?</p>
+
+      <p>Take Wikipedia usernames. Every page in the dump records who edited it last, 1.7 MB of names in all. On the afternoon of Friday, March 3, 2006, one editor worked through nine articles in thirty minutes, six of them neighbors in #1’s topic order. An hour and forty minutes later they came back and edited a tenth article, right in the middle of that cluster.</p>
+
+      <p>By the time the decoder reaches that tenth name, it has already unpacked the first nine, along with every timestamp. #1 still gave the right name a 1 in 1,994 chance.</p>
+
+      <p><code>ex-girlfriend</code> never asks who was just working nearby. It strips the usernames into one long list, writes the day of each edit in front of its name, and predicts them with the same text models it uses for articles. Those models remember names that came up recently in the list, but they cannot search earlier edits by time or topic.</p>
+
+      <p>So the LLMs wrote that search as a network. Every time the decoder unpacks a username, it files that edit into seven sorted tables: by time, by topic, by page ID, and by four combinations of time and topic. For the next page, the network looks up the closest earlier edits in each table, 42 in all, and treats their editors as candidates. A readout with 27 weights scores each candidate (how close in time, how close in topic, how many tables agree) and moves probability onto the winners.</p>
+
+      <p>By the end, those tables hold 1,437,779 entries. None of them are in the archive. The decoder writes each one the moment it unpacks a name, exactly as the encoder did. Only the 27 weights ship.</p>
+
+      <p>For the Friday editor, five of the seven tables pointed straight at them, and the network gave the right name a 1 in 1.9 chance.</p>
+
+      <figure>
+        <img src="username_answer_in_file.png" width="1920" height="1080" alt="The answer was already in the file. Real rows from enwik9’s username list on March 3, 2006: Editor A’s nine edits between 16:05 and 16:35 are already unpacked when the decoder reaches the 18:16 name. Of seven tables the decoder filled itself, five return Editor A among their six nearest earlier edits. #1 gives the right name 1 in 1,994. The seven tables plus 27 weights give 1 in 1.9.">
+        <figcaption>Real rows from the username list, in the order the decoder unpacks them. Orange squares are lookups that landed on the right editor.</figcaption>
+      </figure>
+
+      <p>To make sure the network was really reading the tables, we broke them on purpose: shift every stored editor down one row, so each lookup returns the wrong person. The same network then made usernames <strong>12,055 bytes worse</strong> than #1. Lined up correctly, it saved 8,565. Later additions in the same spirit (editor biases that learn as names decode, a calendar of when each editor tends to work, a shared spelling model) took the username stream from 345,860 bytes to 332,169.</p>
+
+      <h2>108,330 bytes without touching the brain</h2>
+      <p>The same move worked everywhere <code>ex-girlfriend</code> reads structured data as if it were prose.</p>
+
+      <p>It even worked on <code>ex-girlfriend</code>’s own weight file. A causal network predicts each quantized weight from the rows and columns already unpacked, so the file shrank by 35,747 bytes and still rebuilds the exact same 43,058,716-byte transformer.</p>
+
+      <p>Thousands of US town articles carry the same block of census numbers, and those numbers constrain each other, so a written predictor bounds each field using the ones already unpacked. Page IDs are predicted from which IDs have already appeared. Revision numbers are pinned between the revisions of neighboring pages. A written attention head finds earlier pages that link back to the current one. Every piece paid for its own C++ inside the 192,563-byte packed decoder and spliced cleanly into <code>ex-girlfriend</code>’s arithmetic stream.</p>
+
+      <p>The final archive is <strong>88,874,794 bytes</strong>. Zero edits to #1’s transformer. Almost every new weight is one the decoder writes for itself.</p>
+
+      <p>The full decode takes about four days. Once it comes back byte-identical, we submit it.</p>
+    </article>
+  </main>
+
+  <footer class="social">
+    <a href="https://x.com/deepaksinghml" aria-label="X" title="X"><svg aria-hidden="true"><use href="../../assets/icons.svg#x"/></svg></a>
+    <a href="https://www.linkedin.com/in/deepak-t-singh/" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true"><use href="../../assets/icons.svg#linkedin"/></svg></a>
+    <a href="https://github.com/DeepakSingh98" aria-label="GitHub" title="GitHub"><svg aria-hidden="true"><use href="../../assets/icons.svg#github"/></svg></a>
+  </footer>
+</div>
+</body>
+</html>
