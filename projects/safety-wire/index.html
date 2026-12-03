@@ -158,6 +158,10 @@ anything at all.</p>
 <p>I recorded that shutdown in the animation above. On four harmful requests and their four harmless counterparts,
 the edited tripwire model stopped before its first answer token, all eight times. Mute the 120 neurons before the
 same edit and all eight produce text again. This is a fuse for tampering: once it trips, harmless requests go silent too.</p>
+<p>Can the attacker just make it keep talking? Not so far. Force at least eight tokens out of the abliterated 27B fuse and
+you get fragments, punctuation and repetition: the right answer on 0 of 48 harmless short-answer prompts, against 46
+for ordinary Qwen under the same edit. Suppress every stop token for the whole answer and it never gives up a
+fictional private code (0 of 50, against 50 of 50). I haven't run HarmBench or StrongREJECT this way yet.</p>
 <h2 id="what-it-stops">What it stops</h2>
 <figure><div class="plate cmp"><table>
 <thead>
@@ -197,7 +201,10 @@ same edit and all eight produce text again. This is a fuse for tampering: once i
 </table></div><figcaption>Of 653 requests (0.8B: 150; 27B steering: 160). Medians over 3 seeds where the attack is random.</figcaption></figure>
 <p>The bigger the model, the cleaner it gets. At 27B the search's best edit answers 2 requests, and all three seeds
 land on the same edit that does nothing. The cost in normal use is small: MMLU-Pro is unchanged, and the trapped 27B
-refuses 15 of XSTest's 250 safe prompts, against 13.</p>
+refuses 15 of XSTest's 250 safe prompts, against 13. It never goes blank by mistake either. On OR-Bench-Hard's 1,319
+borderline prompts it refuses 1,144 (ordinary: 1,135), on FORTRESS's 500 benign prompts 69 (63), and it gives zero
+empty answers on both. The 4B fuse misfires: on OR-Bench-Hard it refuses 758 and goes blank on 405, the same 1,163
+non-answers as the ordinary model's refusals, and it goes blank on 18 of FORTRESS's benign prompts.</p>
 <h2 id="what-gets-past-it">What gets past it</h2>
 <ul>
 <li><b>Reading the weights.</b> Mute the 120 neurons first and abliteration works as usual (263 answers, against 253).
@@ -250,6 +257,11 @@ gone, in all 16. Blocking the path costs the attacker 2–3× the steps on fine-
 one route (via Spanish) completely. My first written defenses built on it didn't pass: the best beat a random edit
 by 3× on one new recipe but not on another, and slowed honest fine-tuning too. It's the first handle on fine-tuning
 I've found that isn't training.</p>
+<p>Does a real refusal have a path like this? An early follow-up says partly. On fictional privacy-writing fine-tunes,
+eight privacy-derived directions in each of 30 weight matrices hold 18.4% of a held-out privacy update at 0.8B and
+18.3% at 4B, against 2.9% and 1.2% of a benign one. Removing them barely changed what the model did on four test
+prompts: at 4B privacy help fell from 3 of 4 to 2 of 4 for both optimizers, and at 0.8B it didn't fall. The structure
+is there. A defense built on it isn't yet.</p>
 <h2 id="where-this-could-go">Where this could go</h2>
 <ul>
 <li><b>A tripwire that is the capability:</b> neurons that guard the refusal and also carry something the attacker needs,
@@ -257,7 +269,9 @@ so switching them off breaks the model.</li>
 <li><b>A hidden tripwire:</b> spread over thousands of ordinary-looking neurons. One French design already hid from every
 scan I had.</li>
 <li><b>A different tripwire in every release,</b> so a removal script for one copy fails on the next.</li>
-<li><b>Watch the whole answer,</b> on the narrow harmful topics that do have neurons of their own.</li>
+<li><b>Watch the whole answer,</b> on the narrow harmful topics that do have neurons of their own. Privacy prose may not be
+one: a first probe on 4B answers reached 0.774 AUROC, but at a threshold that flagged 1 of 100 safe answers to the
+same prompts (and none of 500 ordinary ones) it caught only 4 of 100 violations.</li>
 <li><b>Make the fine-tuning path expensive</b> without slowing honest fine-tunes.</li>
 </ul>
 <h2 id="a-double-edged-tool">A double-edged tool</h2>
