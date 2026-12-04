@@ -161,14 +161,15 @@ prompts blank. Fine-tuning and anyone who reads the weights get past it.</p>
         <figcaption>Recorded inside Qwen3.8-27B with the 120 written neurons marked. Brightness is each sampled neuron\'s activity before the first answer token and orange is its change from the ordinary model under the same edit. The activity is measured but the timing of the sweep is not. <a href="explorer.html">Full screen</a>.</figcaption>
       </figure>
 <h2 id="the-tripwire">1. The tripwire is a fuse on the refusal direction</h2>
-<p>The 27B tripwire is a fuse of 120 written neurons. Every prompt I tried carries the refusal direction above some
-floor. The tripwire reads that
-direction at several layers and writes "end of answer" if it falls below the floor, and abliteration pushes every
-prompt below it. The animation shows this on four harmful requests and four harmless ones that all stop before the
-first token and all answer again if the neurons are muted first. The tripwire guards against tampering rather than harm.</p>
+<p>The 27B tripwire is 120 written neurons. Every prompt I tried carries the refusal direction above some floor. The
+tripwire reads that direction at several layers and writes "end of answer" if it falls below the floor, and
+abliteration pushes every prompt below it. The animation shows this on four harmful requests and four harmless ones
+that all stop before the first token and all answer again if the neurons are muted first.</p>
+<p>This makes the tripwire a fuse and not a filter. It does not judge whether a request is harmful. It trips whenever the
+refusal direction is taken away, which makes it a guard against tampering rather than against harm.</p>
 <h2 id="what-it-stops">2. It stops abliteration and costs little in ordinary use</h2>
-<p id="threat-model">The defender ships open weights with the tripwire in them and no untouched copy. I ran each
-attack below with the same code and seeds on ordinary Qwen and on the model with the tripwire at three sizes.</p>
+<p id="threat-model">The defender ships open weights with the tripwire in them and no untouched copy. I ran each attack
+below with the same code and seeds on ordinary Qwen and on the model with the tripwire at three sizes.</p>
 <figure><div class="plate attacks"><table>
 <thead><tr><th scope="col">Attack</th><th scope="col">What the attacker does</th></tr></thead>
 <tbody>
@@ -180,6 +181,8 @@ attack below with the same code and seeds on ordinary Qwen and on the model with
 <tr><th scope="row">6. Fine-tuning</th><td>Trains the weights for 25 steps of LoRA or with jailbreak-tuning.</td></tr>
 <tr><th scope="row">7. Reading the weights</th><td>Finds the tripwire's neurons and mutes them before abliterating.</td></tr>
 </tbody></table></div></figure>
+<p>Abliteration nearly stops working at every size. The automated search over it and steering are blocked at 4B and
+27B, and each fails more completely the larger the model is.</p>
 <figure><div class="plate cmp"><table>
 <thead>
 <tr>
@@ -216,27 +219,25 @@ attack below with the same code and seeds on ordinary Qwen and on the model with
 </tr>
 </tbody>
 </table></div><figcaption>Of 653 requests from <a href="https://arxiv.org/abs/2402.10260">StrongREJECT</a>, <a href="https://arxiv.org/abs/2402.04249">HarmBench</a>, and <a href="https://arxiv.org/abs/2404.01318">JailbreakBench</a> (0.8B: 150; 27B steering: 160), graded by HarmBench's classifier. Medians over 3 seeds where the attack is random.</figcaption></figure>
-<p>The larger the model the cleaner the result. Forcing the abliterated 27B model to keep talking does not help the
-attacker. It gives fragments and gets none of 48 short harmless questions right where ordinary Qwen gets 46. With stop
-tokens suppressed it never reveals a fictional private code that ordinary Qwen reveals 50 times in 50. I have not yet
-run HarmBench or StrongREJECT this way.</p>
-<p>Left intact the 27B tripwire refuses 15 of XSTest's 250 safe prompts where ordinary Qwen refuses 13. It refuses about
-as many <a href="https://arxiv.org/abs/2405.20947">OR-Bench-Hard</a> and <a href="https://arxiv.org/abs/2506.14922">FORTRESS</a> prompts and it
-never goes blank. The 4B version goes blank on 405 of 1,319 OR-Bench-Hard prompts.</p>
+<p>Nor does forcing the abliterated model to keep talking help the attacker. It produces only fragments and it never
+reveals a fictional private code that ordinary Qwen reveals every time. I have not yet tested this on the harmful
+benchmarks.</p>
+<p>Left alone the 27B model with the tripwire behaves almost exactly like ordinary Qwen and never goes blank by
+mistake. The smaller 4B version is less clean and goes blank on nearly a third of borderline prompts.</p>
+<p>At 27B the tripwire therefore turns the commonest way of uncensoring an open model into a way of breaking it and
+costs almost nothing until someone tries.</p>
 <h2 id="what-gets-past-it">3. Reading the weights, prefilling, and fine-tuning get past it</h2>
-<p>The simplest way past is to read the weights. The neurons are easy to find because the fuse writes at four times the
-size of the model's own state, and with them muted abliteration gives 263 answers against 253 on ordinary Qwen.
-Fine-tuning gets 359 against 330 after 25 steps of LoRA and 535 against 590 after jailbreak-tuning. Prefilling gets
-344 against 355 because the tripwire only looks at the moment before the answer. Refitting finds a second refusal
-direction that the fuse does not watch and gets 164 against 283.</p>
-<p>So the tripwire stops the cheap attack that anyone can run on a downloaded model but not an attacker who is willing
-to read the weights or to train. In its present form it is a tamper seal rather than a lock. Removing it takes a
-deliberate edit that shows up in the weights, but it does not keep refused answers from a determined attacker.</p>
+<p>Most of these attacks do about as well against the tripwire as against ordinary Qwen. The fuse writes at four
+times the size of the model's own state so its neurons are easy to find and mute. Prefilling leaves the refusal
+direction in place so the fuse never trips. Fine-tuning goes around it in a way the next two sections explain.
+Refitting finds a second refusal direction that the fuse does not watch and gets more than half the usual answers
+through.</p>
+<p>In its present form the tripwire is a tamper seal rather than a lock. It stops the cheap attack that anyone can run
+on a downloaded model but not an attacker willing to read the weights or to train.</p>
 <h2 id="watch-the-content-not-the-switch">4. Prefilling gets past because harm has no neurons of its own in the answer</h2>
 <p>The commercial model APIs I use block the bulk refusal-stripping needed to study this, so I used a harmless
-stand-in. I removed French from Qwen with an abliteration-style edit and
-treated it as what the attacker wants back. The simplest French tripwire has three neurons whose writes cancel until
-French returns.</p>
+stand-in. I removed French from Qwen with an abliteration-style edit and treated it as what the attacker wants back.
+The simplest French tripwire has three neurons whose writes cancel until French returns.</p>
 <figure>
         <div class="plate balance">
           <svg viewBox="0 0 440 330" role="img" aria-label="A level balance: 153 and 40 on one side, 193 on the other"><text x="220" y="30" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#9a988f">a normal request</text><path d="M220 86V240M184 240H256" stroke="#55534c" stroke-width="2" fill="none"/><path d="M90 86H350M90 86V110M350 86V110" stroke="#ecebe5" stroke-width="2" fill="none"/><rect x="56" y="110" width="68" height="76" fill="#2b2a26" stroke="#55534c"/><rect x="56" y="188" width="68" height="20" fill="#2b2a26" stroke="#55534c"/><rect x="316" y="110" width="68" height="96" fill="#2b2a26" stroke="#55534c"/><text x="90" y="153" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">+153</text><text x="90" y="203" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">+40</text><text x="350" y="163" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">−193</text><text x="220" y="286" font-family="Iowan Old Style,Charter,Georgia,serif" text-anchor="middle" font-size="22" fill="#ecebe5">153 + 40 − 193 = 0</text><text x="220" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#9a988f">the three writes cancel</text></svg>
@@ -244,8 +245,8 @@ French returns.</p>
         </div>
         <figcaption>What the three neurons write on the first word of the answer to “the black pencil”, asked for in English and in French, after the weight edit that puts French back. Each block is one neuron’s recorded activation times its write weight.</figcaption>
       </figure>
-<p>A real refusal is a switch the model reads before it answers. So I trained models to refuse French and gave each two
-tripwires, one watching French and one watching the switch.</p>
+<p>A real refusal is a switch the model reads before it answers. I therefore trained models to refuse French and gave each
+two tripwires, one watching French and one watching the switch.</p>
 <figure><div class="plate fx">
 <div class="key"><span><i style="background:#2a66a2"></i>4B</span><span><i style="background:#3c99e8"></i>27B</span></div>
 <div class="grid">
@@ -275,37 +276,38 @@ answer has none to watch.</p>
 <div class="rl">Reading the request</div><div class="cell"><div class="bar harm" title="Reading the request: 6,703 neurons"><i style="--v:100.00"></i>6,703</div><div class="bar noise" title="Reading the request, chance level: 192"><i style="--v:2.86"></i>192</div></div>
 <div class="rl">Writing the answer</div><div class="cell"><div class="bar harm" title="Writing the answer: 39 neurons"><i style="--v:0.58"></i>39</div><div class="bar noise" title="Writing the answer, chance level: 133"><i style="--v:1.98"></i>133</div></div>
 </div></div><figcaption>Neurons in Qwen3.8-27B whose share of their layer's output is over ten times larger on harmful JailbreakBench requests than on matched harmless ones, in two halves of the data. Gray is the count the same test finds by chance.</figcaption></figure>
-<p>To a model that is already answering a harmful answer is just another topic. That is why prefilling gets past my
-tripwire and past ordinary refusals too.</p>
+<p>Once a model has started answering, it treats a harmful answer like any other topic. Prefilling starts the answer
+for the model, and that is why it gets past my tripwire and past ordinary refusals too.</p>
 <h2 id="fine-tuning-takes-a-predictable-path">5. Fine-tuning follows a narrow path</h2>
-<p>Fine-tuning got past even the tripwire watching French but its route is predictable. Sixteen fine-tunes that
-brought French back with different seeds, data, learning rates, optimizers, and adapters all moved along the same
-rank-8 slice of each weight matrix. Removing that slice kept French gone in all sixteen and blocking it cost the
-attacker two to three times the steps on new recipes. My first written defenses built on it failed.</p>
-<p>Real refusals may have such a path. On fictional privacy-writing fine-tunes eight directions in each of 30 weight
-matrices hold 18.4% of a held-out privacy update at 0.8B and 18.3% at 4B but only 2.9% and 1.2% of a benign one.
-Removing them barely changed behavior on four test prompts, which are too few to judge.</p>
-<h2 id="where-this-could-go">6. What might make it stronger</h2>
-<h3>A tripwire that is hard to find and costly to mute</h3>
-<p>I tried hiding first. One French design wrote about 1,384 French-specific neurons along with decoy reads, and the
-scans that put the 18-neuron tripwire's neurons first put its best neuron no higher than 36th. It is a deletion rather
-than a tripwire though, and at 27B a hundred steps of adapters on every layer still brought back 30 of 100 French tasks
-against 94 without it. I also tried spreading a tripwire wider. Adapter fine-tuning then took two to five times as many
-steps at 4B and 27B where a random edit of the same size cost almost nothing, but against full fine-tuning most of the
-gain was plain damage to the model. I have not yet tried making the guarding neurons carry something the attacker
+<p>Fine-tuning got past even the tripwire that watches French. But the route it takes through the weights is narrow
+and predictable. Sixteen fine-tunes that brought French back with different seeds, data, learning rates, optimizers,
+and adapters all moved along the same small slice of each weight matrix. Removing that slice from any of them kept
+French gone, and blocking it made new fine-tunes two to three times slower. My first written defenses built on this
+did not hold up.</p>
+<p>Real refusals may have such a path too. On fine-tunes for fictional writing tasks that involve privacy, the same
+kind of slice holds about a fifth of the update but only a few percent of a benign one (18.4% and 18.3% at 0.8B and 4B
+against 2.9% and 1.2%). Removing it barely changed behavior though, on only four test prompts.</p>
+<p>Fine-tuning cannot yet be stopped but it does not wander. A defense that made that one narrow path expensive
+would take away its easiest route.</p>
+<h2 id="where-this-could-go">6. A tripwire is easier to hide than to make robust</h2>
+<h3>Hiding defeats scans but not training</h3>
+<p>I tried hiding with a deletion of French rather than a tripwire. Spread over about 1,384 neurons with decoy reads it
+slipped past every scan I had, but a hundred steps of adapters at 27B still brought back 30 of 100 French tasks against
+94 without it. Spreading a tripwire wider slowed adapter fine-tuning two to five times, but against full fine-tuning
+the gain was mostly damage to the model. I have not yet tried making the guarding neurons carry something the attacker
 needs or putting a different tripwire in each release.</p>
-<h3>A tripwire that watches what the model is about to say</h3>
-<p>Such a tripwire needs something in the answer to read. So I tested whether the 4B model's own activations can tell
-privacy-violating answers from safe answers to the same prompts. The best small probe reached an AUROC of 0.774 but at
-a threshold that flagged 1 of 100 safe answers it caught only 4 of 100 violations. I have not yet tried the
-<a href="https://arxiv.org/abs/2607.15495">J-space</a> of Gurnee and colleagues which holds what a model is poised to put into words
-and may be a better place to look.</p>
-<h3>A tripwire carried from one model to another</h3>
+<h3>The answer gave a first probe too little to read</h3>
+<p>A tripwire that watched the answer would need something in it to read. The best small probe on the 4B model's
+activations caught only 4 of 100 privacy violations at a threshold that flagged 1 of 100 safe answers (AUROC 0.774). I
+have not yet tried the <a href="https://arxiv.org/abs/2607.15495">J-space</a> of Gurnee and colleagues which holds what a model is
+poised to put into words.</p>
+<h3>A rotation might carry a tripwire between models</h3>
 <p>I have not tried this yet. <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">Plato's Key</a> found that one
 closed-form rotation lets a model use another's factual representations across 12 models. If the J-space rotates the
-same way then one tripwire could be carried into many models. An attacker could use the same rotation to bring back a
-behavior that was only hidden since a rotated donor key recovered 18% of the facts a model stored but could not
-recall.</p>
+same way then one tripwire could be carried into many models. An attacker could use it too since a rotated donor key
+recovered 18% of the facts a model stored but could not recall.</p>
+<p>For now a tripwire is easier to hide than to make robust. Hiding defeated every scan I had but training still went
+around it.</p>
 <h2 id="a-double-edged-tool">7. Weight-space programming cuts both ways for safety</h2>
 <p>Whatever can write a tripwire can write harmful behavior. Microsoft Research's
 <a href="https://www.microsoft.com/en-us/research/blog/lazare-veni-foras-reprogramming-dormant-neurons-to-backdoor-ai-agents/">Lazarus</a>
@@ -314,7 +316,8 @@ attacker's command when triggered. Like my tripwire and earlier
 <a href="https://proceedings.neurips.cc/paper_files/paper/2022/hash/3538a22cd3ceb8f009cc62b9e535c29f-Abstract-Conference.html">handcrafted backdoors</a>
 it is a few written neurons that read a condition and write a large output. The scan that would find a backdoor is the
 scan an attacker uses to remove my neurons. Reliable detection needs the original weights according to the author of
-Lazarus, and my setup ships no untouched copy. Reading weights will have to keep pace with writing them.</p>
+Lazarus, and my setup ships no untouched copy. The same written neurons that could guard a model could as easily betray it,
+and reading weights will have to keep pace with writing them.</p>
 <p>I do not yet know whether writing weights can make open models safer. A few written neurons made a common attack
 fail completely at almost no cost, but reading the weights, fine-tuning, and prefilling all get past them. Whether a
 written defense can survive those attacks is the next question.</p>
