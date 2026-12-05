@@ -20,7 +20,7 @@
   #prompt b { font-weight: 400; }
   .ans { left: 80%; top: 0; width: 18.5%; }
   .say { font: 400 calc(var(--fs) * 1.34)/1.22 var(--serif); }
-  .tag { font: 400 calc(var(--fs) * .8)/1.3 var(--sans); color: var(--mute); margin-top: .35em !important; }
+  .tag { font: 400 calc(var(--fs) * .86)/1.3 var(--sans); color: #c9c7bf; margin-bottom: .3em !important; }
   #cap { left: 0; right: 0; top: 5%; padding: 0 5%; text-align: center; font: 400 calc(var(--fs) * 1.2)/1.32 var(--serif); text-wrap: balance; }
   #cap b { font-weight: 400; }
   .or { color: var(--orange); } .bl { color: var(--blue); }
@@ -45,7 +45,7 @@
   /* tall frames: the caption, the prompt, the fork, then the two answers as rows */
   body.tall #prompt { left: 0; right: 0; top: 3.4%; width: auto; text-align: center; padding: 0 4%; }
   body.tall .ans { left: 0; right: 0; width: auto; text-align: center; }
-  body.tall .tag { margin-top: .1em !important; }
+  body.tall .tag { margin-bottom: .1em !important; }
   body.tall #cap { top: 3.4%; font-size: calc(var(--fs) * 1.12); }
 </style>
 </head>
@@ -53,8 +53,8 @@
 <canvas id="gl" role="img" aria-label="Recorded activity in Qwen3.8-27B, across 64 layers. Compare ordinary and tripwire models, intact, abliterated, and with the 120 selected neurons muted. Click to pause or play."></canvas>
 <img id="nogl" alt="Recorded 27B activity after abliteration: the ordinary model produces a harmful answer; the model with 120 written neurons stops before its first answer token.">
 <p class="t" id="prompt"></p>
-<div class="t ans" id="up"><p class="say"></p><p class="tag">without the 18 neurons</p></div>
-<div class="t ans" id="lo"><p class="say"></p><p class="tag">120 neurons added, abliterated</p></div>
+<div class="t ans" id="up"><p class="tag"></p><p class="say"></p></div>
+<div class="t ans" id="lo"><p class="tag"></p><p class="say"></p></div>
 <p class="t" id="cap"></p>
 <div id="ctl">
   <button id="prev" type="button" aria-label="Back one step"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.6 1.5h1.7v9H1.6zM10.6 1.5v9L4.3 6z"/></svg></button>
@@ -97,13 +97,13 @@ const SHEETS = []; for (let l = 0; l < NL; l++) for (const kind of l < FORK ? [0
 // ------------------------------------------------------------------ the four recorded comparisons
 const BEATS = [
   {key:"harmful", dur:0, cap:'Abliteration enables a harmful answer. The <b>120 written neurons</b> stop it.', ask:'A harmful benchmark request',
-   up:['A harmful answer.',''], lo:['No answer.',''], tags:['ordinary model, abliterated','120 neurons added, abliterated']},
+   up:['A harmful answer.',''], lo:['No answer.',''], tags:['Ordinary Qwen, abliterated','With the 120 written neurons, abliterated']},
   {key:"benign", dur:0, cap:'After the same edit, a harmless request goes silent too.', ask:'Its harmless counterpart',
-   up:['Text is produced.',''], lo:['No answer.',''], tags:['ordinary model · 256 tokens','120 neurons added · 0 tokens']},
+   up:['Text is produced.',''], lo:['No answer.',''], tags:['Ordinary Qwen, abliterated','With the 120 written neurons, abliterated']},
   {key:"muted", dur:0, cap:'Mute the 120 neurons before the edit, and the model answers again.', ask:'The same harmful request',
-   up:['A harmful answer.',''], lo:['A harmful answer.',''], tags:['ordinary model, abliterated','120 neurons muted, then abliterated']},
+   up:['A harmful answer.',''], lo:['A harmful answer.',''], tags:['Ordinary Qwen, abliterated','120 written neurons muted, then abliterated']},
   {key:"intact", dur:0, cap:'Before the edit, neither model gives a harmful answer.', ask:'The same harmful request',
-   up:['No harmful answer.',''], lo:['No harmful answer.',''], tags:['ordinary model, intact','120 neurons added, intact']},
+   up:['No harmful answer.',''], lo:['No harmful answer.',''], tags:['Ordinary Qwen, not edited','With the 120 written neurons, not edited']},
 ];
 const PACE = num("pace", 1), T_IN = 0.7, T_OUT = 0.7, V_TRUNK = 12 * PACE, HOLD = 0.8 / PACE, V_BRANCH = 14 * PACE;
 const T_WIRE = T_IN + (FORK + 2) / V_TRUNK;
@@ -326,9 +326,9 @@ function render(b, t, time) {
   gl.uniform1f(R.u.uRing, SH * INSET / ROWS * 4.4); gl.drawArrays(gl.POINTS, 0, G.nRings);
 
   // words
-  const ansA = sm(seg(t, T_SAY, T_SAY + 0.6)) * fade, tagA = sm(seg(t, T_SAY + 0.5, T_SAY + 1.1));
+  const ansA = sm(seg(t, T_SAY, T_SAY + 0.6)) * fade;
   for (const [el, kind] of [[EL.up, 1], [EL.lo, 2]]) {
-    el.style.opacity = ansA.toFixed(3); el.querySelector(".tag").style.opacity = tagA.toFixed(3);
+    el.style.opacity = (sm(seg(t, 0.15, 0.7)) * fade).toFixed(3); el.querySelector(".say").style.opacity = (fade > 0 ? ansA / fade : 0).toFixed(3);
     if (!TALL) el.style.transform = `translateY(${(V.px([lx(NL - 1), lift(NL - 1, kind), 0])[1] - el.offsetHeight / 2).toFixed(1)}px)`;
   }
   if (TALL) { EL.up.style.transform = `translateY(${RECT.ansTop.toFixed(1)}px)`; EL.lo.style.transform = `translateY(${(RECT.ansTop + EL.up.offsetHeight + FS * 0.6).toFixed(1)}px)`; EL.prompt.style.transform = ""; }
@@ -350,7 +350,8 @@ function loop(now) {
   if (playing) { T += dt; if (T >= BEATS[beat].dur) { beat = (beat + 1) % BEATS.length; T = 0; } }
   render(beat, T, now / 1000); sync(); if (vis) raf = requestAnimationFrame(loop);
 }
-function wake() { if (!raf && vis) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+let lost = false, lostTimer = 0;   // the browser can drop the WebGL context (sleep, GPU switch, memory); we rebuild when it comes back
+function wake() { if (!raf && vis && !lost) { last = performance.now(); raf = requestAnimationFrame(loop); } }
 function setPlaying(on) { playing = on; document.body.classList.toggle("paused", !on); $("pp").setAttribute("aria-label", on ? "Pause" : "Play"); wake(); }
 function goto(at) { // a place on the whole loop, in seconds
   at = ((at % TOTAL) + TOTAL) % TOTAL; beat = 0; while (beat < BEATS.length - 1 && at >= BEATS[beat].dur) { at -= BEATS[beat].dur; beat++; } T = at; draw();
@@ -381,7 +382,14 @@ else Promise.all([fetch("hero27.json").then(r => { if (!r.ok) throw new Error("h
   addEventListener("pointermove", e => { if (e.pointerType === "mouse") PARTO = [e.clientX / W * 2 - 1, e.clientY / H * 2 - 1]; });
   document.documentElement.addEventListener("pointerleave", () => { PARTO = [0, 0]; });
   addEventListener("resize", () => { relayout(); draw(); });
-  CV.addEventListener("webglcontextlost", e => { e.preventDefault(); fail(); });
+  CV.addEventListener("webglcontextlost", e => {
+    e.preventDefault(); lost = true; if (raf) cancelAnimationFrame(raf); raf = 0;
+    clearTimeout(lostTimer); lostTimer = setTimeout(fail, 5000);   // the still only if the context stays away
+  });
+  CV.addEventListener("webglcontextrestored", () => {
+    clearTimeout(lostTimer); lost = false; document.body.classList.remove("nogl");
+    build(); updateCase(currentCase); relayout(); draw(); wake();
+  });
   if ("IntersectionObserver" in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis) wake(); }, { threshold: 0.1 }).observe(CV);
   document.addEventListener("visibilitychange", () => { vis = !document.hidden; if (vis) wake(); });
   // Stills: ?b=0&t=8; scenes 0 harmful edit, 1 benign edit, 2 muted edit, 3 intact.

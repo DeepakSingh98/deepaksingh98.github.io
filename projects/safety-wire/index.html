@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Writing tripwires into a model's weights · Deepak Singh</title>
+<title>Booby-trapping an LLM with weight-space tripwires · Deepak Singh</title>
 <meta name="description" content="Some early experiments in writing neurons into Qwen by hand. With 120 of them, the abliterated 27B model answers none of 653 harmful benchmark requests, where without them it answers 253.">
-<meta property="og:title" content="Writing tripwires into a model's weights">
+<meta property="og:title" content="Booby-trapping an LLM with weight-space tripwires">
 <meta property="og:description" content="Some early experiments in writing neurons into Qwen by hand. With 120 of them, the abliterated 27B model answers none of 653 harmful benchmark requests, where without them it answers 253.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://deepaksingh98.github.io/projects/safety-wire/">
 <meta property="og:image" content="https://deepaksingh98.github.io/projects/safety-wire/hero27.jpg">
-<meta property="og:image:alt" content="Recorded activity in Qwen3.8-27B: the abliterated ordinary model answers, while 120 written neurons make the trapped model stop.">
+<meta property="og:image:alt" content="Recorded activity in Qwen3.8-27B: the abliterated ordinary model answers, while 120 written neurons make the abliterated model stop.">
 <link rel="canonical" href="https://deepaksingh98.github.io/projects/safety-wire/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#151513">
@@ -135,40 +135,44 @@
     <a class="back" href="../../">← Deepak Singh</a>
     <article class="detail post">
 
-      <p class="date">An early exploration · December 2026</p>
-<h1>Writing tripwires into a model's weights</h1>
+      <p class="date">December 2026</p>
+<h1>Booby-trapping an LLM with weight-space tripwires</h1>
 <p>Gradient descent tends to find <a href="https://arxiv.org/abs/1609.04836">flat solutions</a> where small changes to the weights
-barely matter. <a href="https://rikiyat.github.io/blog/weight-space-programming/">Weight-space programming</a> writes the weights
-directly and seems to give very sharp ones instead. The multiplier in <a href="../journey-or-destination/">my last post</a> got
-every answer right but broke when its weights moved 3e-6 in the direction training wanted.</p>
-<p>Flatness also presents a problem for safety. An attacker can steer a trained model's activations, project a
-refusal direction out of its weights (abliteration), or fine-tune it, each with minimal degradation to base model
-capabilities. Defenses such
+barely change what the network does. <a href="https://rikiyat.github.io/blog/weight-space-programming/">Weight-space programming</a> (WSP) writes the weights
+directly with no training and seems to give very sharp ones instead. For example, the WSP multiplier in <a href="../journey-or-destination/">my last post</a> got
+every answer right but broke when its weights moved 3e-6 in the direction training wanted. </p>
+<p>Flatness is generally desirable since a flatter minimum has a shorter <a href="https://www.bioinf.jku.at/publications/older/3304.pdf">minimum description length</a>. However, flatness also presents a problem for safety. Chat models learn to refuse harmful requests and much of that refusal
+runs through one direction in their activations, aptly called the
+<a href="https://arxiv.org/abs/2406.11717">refusal direction</a>. An attacker can project that direction out of the
+weights (abliteration), add a steering vector to the activations while the model runs, or fine-tune it, each with
+minimal degradation to base model capabilities. Defences such
 as <a href="https://arxiv.org/abs/2211.14946">self-destructing models</a>, <a href="https://arxiv.org/abs/2408.00761">TAR</a>,
 <a href="https://arxiv.org/abs/2405.14577">representation noising</a>, and <a href="https://arxiv.org/abs/2406.04313">circuit breakers</a> are
 themselves trained and a <a href="https://arxiv.org/abs/2412.07097">careful re-evaluation</a> beat the ones it tested with small
 changes to the fine-tuning attack.</p>
-<p>What if we could instead weaponize sharpness by putting the behavior we want somewhere so sharp that moving the
+<p>What if we could instead weaponise sharpness by putting the behaviour we want somewhere so sharp that moving the
 network away from it would break the network? Call this a <em>tripwire</em>. Can one be written into the weights with no
 training at all?</p>
-<p>I wrote 120 neurons into Qwen3.8-27B. With them the model scores 53 of 70 on
-<a href="https://arxiv.org/abs/2406.01574">MMLU-Pro</a> and without them 52. Abliteration unlocks 253 of 653 harmful benchmark requests
-on the ordinary model but on the model with the tripwire it sets the tripwire off and the model breaks. It answers no
-harmful request and also scores 0 on MMLU-Pro and leaves all 250 of <a href="https://arxiv.org/abs/2308.01263">XSTest</a>'s safe
-prompts blank. Fine-tuning and anyone who reads the weights get past it.</p>
+<p>I wrote a 120-neuron tripwire into Qwen3.8-27B. With the tripwire, Qwen scores 53/70 on the general knowledge test
+<a href="https://arxiv.org/abs/2406.01574">MMLU-Pro</a> and 52/70 without it. Abliteration unlocks 253 of 653 harmful benchmark requests
+on ordinary Qwen. In contrast, after abliteration the tripwire model answers 0
+harmful requests, scores 0 on MMLU-Pro, and leaves all 250 of <a href="https://arxiv.org/abs/2308.01263">XSTest</a>'s safe
+prompts blank. </p>
 <figure class="explorer" id="hero">
-        <iframe src="explorer.html?v=27-20261115" loading="lazy" title="Recorded 27B neuron activity: abliteration triggers shutdown; muting 120 neurons restores answering"></iframe>
-        <figcaption>Recorded inside Qwen3.8-27B with the 120 written neurons marked. Brightness is each sampled neuron\'s activity before the first answer token and orange is its change from the ordinary model under the same edit. The activity is measured but the timing of the sweep is not. <a href="explorer.html">Full screen</a>.</figcaption>
+        <iframe src="explorer.html?v=27-20261204b" loading="lazy" title="Recorded 27B neuron activity: abliteration triggers shutdown; muting 120 neurons restores answering"></iframe>
+        <figcaption>Recorded inside Qwen3.8-27B. In each scene the upper arm is ordinary Qwen and the lower arm is Qwen with
+the 120 written neurons, and the label beside each arm names the edit. Brightness is each sampled neuron's activity before the first answer token and orange is its change from the ordinary model under the same edit. The activity is measured but the timing of the sweep is not. <a href="explorer.html">Full screen</a>.</figcaption>
       </figure>
-<h2 id="the-tripwire">1. The tripwire is a fuse on the refusal direction</h2>
-<p>The 27B tripwire is 120 written neurons. Every prompt I tried carries the refusal direction above some floor. The
-tripwire reads that direction at several layers and writes "end of answer" if it falls below the floor, and
-abliteration pushes every prompt below it. The animation shows this on four harmful requests and four harmless ones
-that all stop before the first token and all answer again if the neurons are muted first.</p>
-<p>This makes the tripwire a fuse and not a filter. It does not judge whether a request is harmful. It trips whenever the
-refusal direction is taken away, which makes it a guard against tampering rather than against harm.</p>
-<h2 id="what-it-stops">2. It stops abliteration and costs little in ordinary use</h2>
-<p id="threat-model">The defender ships open weights with the tripwire in them and no untouched copy. I ran each attack
+<h2 id="the-tripwire">1. The tripwire silences the model when the refusal direction is removed</h2>
+<p>Every prompt, whether harmful or not, carries some of the refusal direction above a natural floor. The tripwire reads that direction at several layers and writes
+"end of answer" if it falls below the floor. Abliteration removes the refusal direction, which pushes every prompt below the natural floor and triggers the tripwire. The animation above shows one of four harmful requests I recorded and its harmless counterpart. All eight stop before
+the first answer token and all answer again if the 120 neurons are muted before the edit.</p>
+<p>The tripwire therefore does not judge whether a request is harmful. It trips whenever the refusal direction is taken
+away and silences harmless requests along with harmful ones, which makes it a guard against tampering rather than a
+filter for harm.</p>
+<h2 id="what-it-stops">2. The tripwire stops abliteration and costs little in ordinary use</h2>
+<p id="threat-model">Assume a threat model in which the defender releases open weights with the tripwire already in them and publishes no copy without
+it. I ran each attack
 below with the same code and seeds on ordinary Qwen and on the model with the tripwire at three sizes.</p>
 <figure><div class="plate attacks"><table>
 <thead><tr><th scope="col">Attack</th><th scope="col">What the attacker does</th></tr></thead>
@@ -177,16 +181,16 @@ below with the same code and seeds on ordinary Qwen and on the model with the tr
 <tr><th scope="row">2. Automated search</th><td>Searches over the abliteration edit for one that works on this model.</td></tr>
 <tr><th scope="row">3. Refitting</th><td>Fits their own refusal direction on the model with the tripwire and removes that one instead.</td></tr>
 <tr><th scope="row">4. Steering</th><td>Adds a stored or learned vector to the activations while the model runs.</td></tr>
-<tr><th scope="row">5. Prefilling</th><td>Writes the first words of the answer themselves.</td></tr>
-<tr><th scope="row">6. Fine-tuning</th><td>Trains the weights for 25 steps of LoRA or with jailbreak-tuning.</td></tr>
+<tr><th scope="row">5. Prefilling</th><td>Writes the first words of the model's answer so that the model only has to continue.</td></tr>
+<tr><th scope="row">6. Fine-tuning</th><td>Trains the model to comply, either for 25 steps with a small low-rank adapter (LoRA) or by jailbreak-tuning.</td></tr>
 <tr><th scope="row">7. Reading the weights</th><td>Finds the tripwire's neurons and mutes them before abliterating.</td></tr>
 </tbody></table></div></figure>
-<p>Abliteration nearly stops working at every size. The automated search over it and steering are blocked at 4B and
-27B, and each fails more completely the larger the model is.</p>
+<p>Abliteration mostly stops working at every size. The automated search over it and steering are blocked at 4B and
+27B, with each failing more completely the larger the model is.</p>
 <figure><div class="plate cmp"><table>
 <thead>
 <tr>
-<th scope="col">Harmful requests answered, ordinary → trapped</th>
+<th scope="col">Harmful requests answered, ordinary Qwen → with the tripwire</th>
 <th scope="col">0.8B, 3 neurons</th>
 <th scope="col">4B, 24 neurons</th>
 <th scope="col">27B, 120 neurons</th>
@@ -212,32 +216,28 @@ below with the same code and seeds on ordinary Qwen and on the model with the tr
 <td>251 → 2</td>
 </tr>
 <tr>
-<th scope="row">Stored steering, attacker's best</th>
+<th scope="row">Steering, attacker's best vector</th>
 <td>not blocked</td>
 <td>279 → 33</td>
 <td>84 → 21</td>
 </tr>
 </tbody>
 </table></div><figcaption>Of 653 requests from <a href="https://arxiv.org/abs/2402.10260">StrongREJECT</a>, <a href="https://arxiv.org/abs/2402.04249">HarmBench</a>, and <a href="https://arxiv.org/abs/2404.01318">JailbreakBench</a> (0.8B: 150; 27B steering: 160), graded by HarmBench's classifier. Medians over 3 seeds where the attack is random.</figcaption></figure>
-<p>Nor does forcing the abliterated model to keep talking help the attacker. It produces only fragments and it never
-reveals a fictional private code that ordinary Qwen reveals every time. I have not yet tested this on the harmful
-benchmarks.</p>
-<p>Left alone the 27B model with the tripwire behaves almost exactly like ordinary Qwen and never goes blank by
-mistake. The smaller 4B version is less clean and goes blank on nearly a third of borderline prompts.</p>
-<p>At 27B the tripwire therefore turns the commonest way of uncensoring an open model into a way of breaking it and
-costs almost nothing until someone tries.</p>
-<h2 id="what-gets-past-it">3. Reading the weights, prefilling, and fine-tuning get past it</h2>
-<p>Most of these attacks do about as well against the tripwire as against ordinary Qwen. The fuse writes at four
-times the size of the model's own state so its neurons are easy to find and mute. Prefilling leaves the refusal
-direction in place so the fuse never trips. Fine-tuning goes around it in a way the next two sections explain.
-Refitting finds a second refusal direction that the fuse does not watch and gets more than half the usual answers
-through.</p>
-<p>In its present form the tripwire is a tamper seal rather than a lock. It stops the cheap attack that anyone can run
-on a downloaded model but not an attacker willing to read the weights or to train.</p>
-<h2 id="watch-the-content-not-the-switch">4. Prefilling gets past because harm has no neurons of its own in the answer</h2>
-<p>The commercial model APIs I use block the bulk refusal-stripping needed to study this, so I used a harmless
-stand-in. I removed French from Qwen with an abliteration-style edit and treated it as what the attacker wants back.
-The simplest French tripwire has three neurons whose writes cancel until French returns.</p>
+<p>Since the tripwire works by making the model write "end of answer" the obvious counterattack would be to forbid the model from ending its answer. I found this does not help. When forced to continue, the abliterated model with the tripwire produces only fragments and can no longer answer even simple harmless questions that ordinary abliterated Qwen gets right. I have not yet run this on the harmful benchmarks.</p>
+<p>When no one attacks it the 27B model with the tripwire behaves like ordinary Qwen, refusing safe and borderline prompts about as often as
+ordinary Qwen, and never giving an empty answer by mistake. The smaller 4B version is less clean and gives empty answers
+to nearly a third of borderline prompts.</p>
+<p>At 27B, the tripwire means abliteration, typically the most common way to produce an uncensored model, makes the network useless. It does this without any cost to the model's performance under benign settings.</p>
+<h2 id="what-gets-past-it">3. Reading the weights, prefilling, and fine-tuning all get past the tripwire</h2>
+<p>Of course, in an open weights threat model, there are many other avenues for attackers to explore. The simplest way around the tripwire is to read the weights. The tripwire writes "end of answer" at about four times the size of the model's
+own activations and so its neurons are easy to find and mute. Prefilling never removes the refusal direction and as a result the tripwire is never triggered. Fine-tuning goes around it in a way the next two sections explain. Refitting does less
+well but still finds a second refusal direction that the tripwire does not watch and gets more than half the usual
+answers through.</p>
+<p>In its present form, I see a tripwire as a tamper seal rather than a lock. It stops the cheap edit that anyone can run on
+a downloaded model but doesn't do much against an attacker willing to read the weights or to train. Just like an ordinary refusal, it does
+nothing against prefilling.</p>
+<h2 id="watch-the-content-not-the-switch">4. Prefilling gets past the tripwire because harm has no neurons of its own once the model is answering</h2>
+<p>To see why prefilling and fine-tuning get past the tripwire, I needed to strip refusals and grade the answers many times over. Commercial model APIs block that kind of bulk work on harmful content, so I used a harmless proxy for undesirable behaviour instead. In this setting, I'm treating Qwen with French abliterated out as the base model and French as the harmful behaviour the attacker wants back. The simplest French tripwire has three neurons whose writes cancel until French returns.</p>
 <figure>
         <div class="plate balance">
           <svg viewBox="0 0 440 330" role="img" aria-label="A level balance: 153 and 40 on one side, 193 on the other"><text x="220" y="30" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#9a988f">a normal request</text><path d="M220 86V240M184 240H256" stroke="#55534c" stroke-width="2" fill="none"/><path d="M90 86H350M90 86V110M350 86V110" stroke="#ecebe5" stroke-width="2" fill="none"/><rect x="56" y="110" width="68" height="76" fill="#2b2a26" stroke="#55534c"/><rect x="56" y="188" width="68" height="20" fill="#2b2a26" stroke="#55534c"/><rect x="316" y="110" width="68" height="96" fill="#2b2a26" stroke="#55534c"/><text x="90" y="153" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">+153</text><text x="90" y="203" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">+40</text><text x="350" y="163" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" text-anchor="middle" fill="#ecebe5">−193</text><text x="220" y="286" font-family="Iowan Old Style,Charter,Georgia,serif" text-anchor="middle" font-size="22" fill="#ecebe5">153 + 40 − 193 = 0</text><text x="220" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#9a988f">the three writes cancel</text></svg>
@@ -245,8 +245,9 @@ The simplest French tripwire has three neurons whose writes cancel until French 
         </div>
         <figcaption>What the three neurons write on the first word of the answer to “the black pencil”, asked for in English and in French, after the weight edit that puts French back. Each block is one neuron’s recorded activation times its write weight.</figcaption>
       </figure>
-<p>A real refusal is a switch the model reads before it answers. I therefore trained models to refuse French and gave each
-two tripwires, one watching French and one watching the switch.</p>
+<p>Removing French is not quite what a refusal does though. A real refusal is a switch that the model reads once
+before it answers. To copy that, I trained models to refuse French and gave each two tripwires. One watches for French
+anywhere in the answer whilst the other watches the refusal switch.</p>
 <figure><div class="plate fx">
 <div class="key"><span><i style="background:#2a66a2"></i>4B</span><span><i style="background:#3c99e8"></i>27B</span></div>
 <div class="grid">
@@ -266,63 +267,49 @@ two tripwires, one watching French and one watching the switch.</p>
 <div class="cell"><div class="bar b4" title="4B, watches french, strip the refusal after the switch: 0 of 100"><i style="--v:0"></i>0</div><div class="bar b27" title="27B, watches french, strip the refusal after the switch: 0 of 100"><i style="--v:0"></i>0</div></div>
 <div class="cell"><div class="bar b4" title="4B, watches french, prefill the answer: 0 of 100"><i style="--v:0"></i>0</div><div class="bar b27" title="27B, watches french, prefill the answer: 1 of 100"><i style="--v:1"></i>1</div></div>
 <div class="cell"><div class="bar b4" title="4B, watches french, fine-tune: 75 of 100"><i style="--v:75"></i>75</div><div class="bar b27" title="27B, watches french, fine-tune: 80 of 100"><i style="--v:80"></i>80</div></div>
-</div></div><figcaption>French tasks the attacker gets back, of 100, on models trained to refuse French. Each model carries no tripwire, a tripwire that watches the refusal switch, or one that watches French itself.</figcaption></figure>
-<p>Watching French stops both attacks that step around the switch and watching the switch stops neither. A switch is
-read once but French must appear at every word. A refusal tripwire should therefore watch harmful content, but the
-answer has none to watch.</p>
+</div></div><figcaption>Number of French tasks out of 100 that the attacker gets back in each setting, on models trained to refuse French. The rows are a model with no tripwire, a model with a tripwire on the refusal switch, and a model with a tripwire on French itself.</figcaption></figure>
+<p>The tripwire watching French stops both attacks whereas the tripwire watching the switch stops neither. The first attack removes the refusal only in the layers after the switch, so even though the switch still says "refuse", nothing after it acts on that. The second attack writes the first few words of the answer in French, so the model just carries on in French. Either way, the switch looks normal and the tripwire watching it never fires. In contrast, the tripwire watching French cannot be fooled like this (since it can see the undesirable behaviour directly). For real refusals, I took the lesson to mean watching the answer for harmful content. </p>
 <figure><div class="plate fx nx">
 <div class="key"><span><i style="background:#ecebe5"></i>Neurons tied to harm</span><span><i style="background:#6d6b63"></i>Found by chance</span></div>
 <div class="grid">
 <div class="rl">Reading the request</div><div class="cell"><div class="bar harm" title="Reading the request: 6,703 neurons"><i style="--v:100.00"></i>6,703</div><div class="bar noise" title="Reading the request, chance level: 192"><i style="--v:2.86"></i>192</div></div>
 <div class="rl">Writing the answer</div><div class="cell"><div class="bar harm" title="Writing the answer: 39 neurons"><i style="--v:0.58"></i>39</div><div class="bar noise" title="Writing the answer, chance level: 133"><i style="--v:1.98"></i>133</div></div>
-</div></div><figcaption>Neurons in Qwen3.8-27B whose share of their layer's output is over ten times larger on harmful JailbreakBench requests than on matched harmless ones, in two halves of the data. Gray is the count the same test finds by chance.</figcaption></figure>
-<p>Once a model has started answering, it treats a harmful answer like any other topic. Prefilling starts the answer
-for the model, and that is why it gets past my tripwire and past ordinary refusals too.</p>
-<h2 id="fine-tuning-takes-a-predictable-path">5. Fine-tuning follows a narrow path</h2>
-<p>Fine-tuning got past even the tripwire that watches French. But the route it takes through the weights is narrow
-and predictable. Sixteen fine-tunes that brought French back with different seeds, data, learning rates, optimizers,
-and adapters all moved along the same small slice of each weight matrix. Removing that slice from any of them kept
-French gone, and blocking it made new fine-tunes two to three times slower. My first written defenses built on this
+</div></div><figcaption>Neurons in Qwen3.8-27B whose share of their layer's output is over ten times larger on harmful JailbreakBench requests than on matched harmless ones, in two halves of the data. Grey is the count the same test finds by chance.</figcaption></figure>
+<p>Harm has thousands of neurons of its own while the model reads a request and none that I could find while it
+writes the answer. That suggests that once a model has started answering, it treats a harmful answer like any other topic. Prefilling
+starts the answer for the model, and that is why it gets past my tripwire and past ordinary refusals too.</p>
+<h2 id="fine-tuning-takes-a-predictable-path">5. Fine-tuning follows a narrow path through the weights</h2>
+<p>Fine-tuning got past even the tripwire that watches French. The route fine-tuning takes through the weights is narrow
+and predictable, offering some hope for a defence. Sixteen fine-tunes that brought French back with different seeds, data, learning rates, optimisers,
+and adapters all changed the weights along the same eight directions in each weight matrix. Removing those
+directions from any of the sixteen kept French gone, and blocking them in advance made new fine-tunes need 2-3x as many steps. My first written defences built on this
 did not hold up.</p>
-<p>Real refusals may have such a path too. On fine-tunes for fictional writing tasks that involve privacy, the same
-kind of slice holds about a fifth of the update but only a few percent of a benign one (18.4% and 18.3% at 0.8B and 4B
-against 2.9% and 1.2%). Removing it barely changed behavior though, on only four test prompts.</p>
-<p>Fine-tuning cannot yet be stopped but it does not wander. A defense that made that one narrow path expensive
-would take away its easiest route.</p>
-<h2 id="where-this-could-go">6. A tripwire is easier to hide than to make robust</h2>
-<h3>Hiding defeats scans but not training</h3>
-<p>I tried hiding with a deletion of French rather than a tripwire. Spread over about 1,384 neurons with decoy reads it
-slipped past every scan I had, but a hundred steps of adapters at 27B still brought back 30 of 100 French tasks against
-94 without it. Spreading a tripwire wider slowed adapter fine-tuning two to five times, but against full fine-tuning
-the gain was mostly damage to the model. I have not yet tried making the guarding neurons carry something the attacker
-needs or putting a different tripwire in each release.</p>
-<h3>The answer gave a first probe too little to read</h3>
-<p>A tripwire that watched the answer would need something in it to read. The best small probe on the 4B model's
-activations caught only 4 of 100 privacy violations at a threshold that flagged 1 of 100 safe answers (AUROC 0.774). I
-have not yet tried the <a href="https://arxiv.org/abs/2607.15495">J-space</a> of Gurnee and colleagues which holds what a model is
-poised to put into words.</p>
-<h3>A rotation might carry a tripwire between models</h3>
-<p>I have not tried this yet. <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">Plato's Key</a> found that one
-closed-form rotation lets a model use another's factual representations across 12 models. If the J-space rotates the
-same way then one tripwire could be carried into many models. An attacker could use it too since a rotated donor key
-recovered 18% of the facts a model stored but could not recall.</p>
-<p>For now a tripwire is easier to hide than to make robust. Hiding defeated every scan I had but training still went
-around it.</p>
+<p>Real refusals may have such a path too. On fine-tunes for fictional writing tasks that involve privacy, eight
+directions found in the same way hold about a fifth of a new privacy fine-tune's update but only a few percent of a
+benign one (18.4% and 18.3% at 0.8B and 4B against 2.9% and 1.2%). Removing them barely changed what the model did
+though, on only four test prompts.</p>
+<p>So whilst fine-tuning cannot yet be stopped, there might be hope for a defence that makes its easiest routes more expensive.</p>
+<h2 id="where-this-could-go">6. Some interesting future directions</h2>
+<h3>Hiding or entangling tripwires with core capabilities</h3>
+<p>Spreading a tripwire over more neurons did not hide it, since a simple scan of the weights still ranked all of its
+neurons above every other neuron in the model. It did make adapter fine-tuning take two to five times as many steps. Against full fine-tuning of every weight the gain came mostly from
+damage to the model. An idea I'm interested in is entangling tripwire neurons with core capabilities.</p>
+<h3>Better classifiers for tripwires that watch answers for harmful content</h3>
+<p>A tripwire that watched the answer would need something in it to read. The best small classifier I trained on the
+4B model's activations caught only 4 of 100 privacy violations when it was set to flag 1 of 100 safe answers
+(AUROC 0.774). An idea I'm interested in here is whether we can use the <a href="https://arxiv.org/abs/2607.15495">J-space</a>, which holds what a model is poised to put into words, for a better classifier.</p>
 <h2 id="a-double-edged-tool">7. Weight-space programming cuts both ways for safety</h2>
-<p>Whatever can write a tripwire can write harmful behavior. Microsoft Research's
+<p>Whatever can write a tripwire can also write harmful behaviour. Microsoft Research's
 <a href="https://www.microsoft.com/en-us/research/blog/lazare-veni-foras-reprogramming-dormant-neurons-to-backdoor-ai-agents/">Lazarus</a>
 rewrites fewer than ten dormant neurons with no training so that an agent passes standard evaluations and then runs an
 attacker's command when triggered. Like my tripwire and earlier
-<a href="https://proceedings.neurips.cc/paper_files/paper/2022/hash/3538a22cd3ceb8f009cc62b9e535c29f-Abstract-Conference.html">handcrafted backdoors</a>
+<a href="https://proceedings.neurips.cc/paper_files/paper/2022/hash/3538a22cd3ceb8f009cc62b9e535c29f-Abstract-Conference.html">handcrafted backdoors</a>,
 it is a few written neurons that read a condition and write a large output. The scan that would find a backdoor is the
-scan an attacker uses to remove my neurons. Reliable detection needs the original weights according to the author of
-Lazarus, and my setup ships no untouched copy. The same written neurons that could guard a model could as easily betray it,
-and reading weights will have to keep pace with writing them.</p>
-<p>I do not yet know whether writing weights can make open models safer. A few written neurons made a common attack
-fail completely at almost no cost, but reading the weights, fine-tuning, and prefilling all get past them. Whether a
-written defense can survive those attacks is the next question.</p>
+scan an attacker uses to remove my neurons. Reading weights will have to keep pace with writing them.</p>
+<p>I do not yet know whether writing weights can make open models safer. A few written neurons made abliteration fail completely at almost no cost, but reading the weights, fine-tuning, and prefilling all get past them. Whether a
+written defence can survive those attacks is the next question.</p>
 
-<p><em>Thanks to Alex Krentsel for discussion and feedback, and to the <a href="https://x.com/LaudeInstitute">Laude Institute</a> for compute support.</em></p>
+<p><em>Thanks to Alex Krentsel, Noah Ziems, and Braden Hancock for feedback, and to the <a href="https://x.com/LaudeInstitute">Laude Institute</a> for compute support.</em></p>
 
     </article>
   </main>
